@@ -17,8 +17,10 @@ endif()
 
 install(
   PROGRAMS
+    scripts/min_velocity_filter.py
   DESTINATION lib/${PROJECT_NAME}
 )
+
 
 # find dependencies
 find_package(ament_cmake REQUIRED)

@@ -14,10 +14,11 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, GroupAction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node, SetRemap
 from launch_ros.actions import Node
 
 
@@ -27,6 +28,7 @@ def _launch_setup(context, *args, **kwargs):
 
     use_slam = LaunchConfiguration('use_slam').perform(context).lower() == 'true'
     use_keepout = LaunchConfiguration('use_keepout').perform(context).lower() == 'true'
+    use_min_vel_filter = LaunchConfiguration('use_min_vel_filter').perform(context).lower() == 'true'
     use_sim_time = LaunchConfiguration('use_sim_time')
     params_file = LaunchConfiguration('params_file')
 
@@ -39,10 +41,20 @@ def _launch_setup(context, *args, **kwargs):
         slam_params = os.path.join(share, 'param', slam_params)
 
     actions = []
+    nav2 = []
+    if use_min_vel_filter:
+        # Send every Nav2 velocity command to /cmd_vel_raw instead of /cmd_vel, so the
+        # separately launched min_velocity_filter can raise it before it reaches the base.
+        # Node-prefixed rules only touch that node; global remaps come before Nav2's own
+        # ('cmd_vel_smoothed' -> 'cmd_vel'), so they win (rcl uses the first match).
+        nav2 += [
+            SetRemap(src='velocity_smoother:cmd_vel_smoothed', dst='/cmd_vel_raw'),  # controller path
+            SetRemap(src='behavior_server:cmd_vel', dst='/cmd_vel_raw'),             # spin / backup / wait
+        ]
 
     if use_slam:
         # navigate while mapping: no map server / AMCL
-        actions.append(IncludeLaunchDescription(
+        nav2.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(nav2_share, 'launch', 'navigation_launch.py')),
             launch_arguments={
                 'use_sim_time': use_sim_time,
@@ -58,7 +70,7 @@ def _launch_setup(context, *args, **kwargs):
             parameters=[slam_params],
         ))
     else:
-        actions.append(IncludeLaunchDescription(
+        nav2.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(nav2_share, 'launch', 'bringup_launch.py')),
             launch_arguments={
                 'use_sim_time': use_sim_time,
@@ -67,6 +79,8 @@ def _launch_setup(context, *args, **kwargs):
                 'params_file': params_file,
             }.items(),
         ))
+    # scoped group: the remaps above apply only to the Nav2 nodes
+    actions.append(GroupAction(nav2))
 
     if use_keepout:
         # keepout zones: mask map server + filter info server + their lifecycle manager
@@ -112,6 +126,8 @@ def generate_launch_description():
                               description='Nav2 parameters (absolute path)'),
         DeclareLaunchArgument('slam_params_file', default_value='improve_slam_toolbox_v2.yaml',
                               description='slam_toolbox params: file name inside param/ or absolute path'),
+        DeclareLaunchArgument('use_min_vel_filter', default_value='true',
+                              description='Publish Nav2 velocities on /cmd_vel_raw for min_velocity_filter (the robot will not move unless that node is running)'),
         DeclareLaunchArgument('use_rviz', default_value='false', description='Start RViz2 with navigation.rviz'),
         DeclareLaunchArgument('use_sim_time', default_value='false'), rviz, OpaqueFunction(function=_launch_setup),
     ])

@@ -80,18 +80,18 @@ controller_server:
       reset_period: 1.0               # Time (s) without commands before the optimizer resets (Humble only)
       regenerate_noises: false        # Whether to regenerate the sampling noise every cycle
       retry_attempt_limit: 1          # Number of attempts to find a valid trajectory before failing
-      prune_distance: 1.7             # Length (m) of the global path ahead of the robot considered by the controller
+      prune_distance: 2.5             # Length (m) of the global path ahead of the robot considered by the controller
       transform_tolerance: 0.1        # Time (s) to wait for a transform to become available before giving up
       enforce_path_inversion: false   # Whether to stop at cusps of the global path (only useful for paths with reversing)
       visualize: false                # Publishes the sampled trajectories to RViz, only use for debugging (heavy on CPU)
 
-      vx_max: 0.3                     # Maximum forward velocity (m/s)
+      vx_max: 0.4                     # Maximum forward velocity (m/s)
       vx_min: -0.1                    # Maximum reverse velocity (m/s), lets the robot back out of tight spots
       vy_max: 0.0                     # Maximum lateral velocity (m/s), 0 for differential drive
       wz_max: 0.3                     # Maximum rotational velocity (rad/s)
       vx_std: 0.2                     # Sampling standard deviation for forward velocity
       vy_std: 0.0                     # Sampling standard deviation for lateral velocity
-      wz_std: 0.2                     # Sampling standard deviation for rotational velocity
+      wz_std: 0.15                     # Sampling standard deviation for rotational velocity
 
       TrajectoryVisualizer:
         trajectory_step: 5            # Draw every Nth sampled trajectory when visualize is true
@@ -108,7 +108,7 @@ controller_server:
         enabled: true
         cost_power: 1
         cost_weight: 5.0
-        threshold_to_consider: 1.4    # Distance (m) to the goal at which this critic starts acting
+        threshold_to_consider: 1.0    # Distance (m) to the goal at which this critic starts acting
 
       GoalAngleCritic:                # Aligns the robot with the goal orientation when close to it
         enabled: true
@@ -131,7 +131,7 @@ controller_server:
         collision_cost: 10000.0         # Cost given to trajectories in collision
         collision_margin_distance: 0.1  # Extra distance (m) from obstacles considered critical
         near_goal_distance: 0.5         # Distance (m) to the goal at which repulsion is relaxed
-        inflation_radius: 0.75          # Must match the local costmap inflation_radius (Humble only)
+        inflation_radius: 1.0          # Must match the local costmap inflation_radius (Humble only)
         cost_scaling_factor: 3.0        # Must match the local costmap cost_scaling_factor (Humble only)
 
       PathAlignCritic:                  # Keeps the trajectory on top of the global path
@@ -140,7 +140,7 @@ controller_server:
         cost_weight: 14.0
         max_path_occupancy_ratio: 0.05  # Stops acting if this ratio of the path is blocked, so the robot can go around obstacles
         trajectory_point_step: 4        # Evaluate every Nth trajectory point
-        threshold_to_consider: 0.5      # Distance (m) to the goal at which this critic stops acting
+        threshold_to_consider: 0.3      # Distance (m) to the goal at which this critic stops acting
         offset_from_furthest: 20        # Minimum path points ahead of the robot required for this critic to act
         use_path_orientations: false    # Whether to also align with the path orientations
 
@@ -149,7 +149,7 @@ controller_server:
         cost_power: 1
         cost_weight: 5.0
         offset_from_furthest: 5       # Number of path points ahead of the furthest reached point used as target
-        threshold_to_consider: 1.4    # Distance (m) to the goal at which this critic stops acting
+        threshold_to_consider: 1.0    # Distance (m) to the goal at which this critic stops acting
 
       PathAngleCritic:                # Turns the robot towards the path when it is facing away from it
         enabled: true
@@ -174,7 +174,7 @@ planner_server:
       max_iterations: 1000000                 # Maximum iterations before giving up
       max_on_approach_iterations: 1000        # Iterations to search for a valid goal within tolerance
       max_planning_time: 2.0                  # Maximum time (s) to find a path before aborting
-      cost_travel_multiplier: 2.0             # How strongly the path avoids inflated areas, higher = keeps to the center of corridors and doors
+      cost_travel_multiplier: 3.0             # How strongly the path avoids inflated areas, higher = keeps to the center of corridors and doors
       use_final_approach_orientation: false   # Whether the last path pose uses the approach orientation instead of the goal orientation
 
       downsample_costmap: False       # Downsamples the global costmap for faster planning
@@ -239,7 +239,7 @@ global_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0      # How quickly the cost falls off with distance from an obstacle, lower = wider high-cost area
-        inflation_radius: 0.75        # Maximum distance (m) to inflate costs from an obstacle, above the footprint circumscribed radius (~0.52 m)
+        inflation_radius: 1.0        # Maximum distance (m) to inflate costs from an obstacle, above the footprint circumscribed radius (~0.52 m)
 
 local_costmap:
   local_costmap:
@@ -292,7 +292,7 @@ local_costmap:
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 3.0      # How quickly the cost falls off with distance from an obstacle, must match ObstaclesCritic
-        inflation_radius: 0.75        # Maximum distance (m) to inflate costs from an obstacle, must match ObstaclesCritic
+        inflation_radius: 1.0        # Maximum distance (m) to inflate costs from an obstacle, must match ObstaclesCritic
 
 map_server:
   ros__parameters:
@@ -305,9 +305,9 @@ velocity_smoother:
     smoothing_frequency: 20.0           # The frequency (Hz) at which smoothed commands are published
     scale_velocities: False             # Whether to scale all axes together to keep the commanded path when limiting one axis
     feedback: "OPEN_LOOP"               # Uses the last command as current velocity (CLOSED_LOOP uses odometry)
-    max_velocity: [0.3, 0.0, 0.3]       # Maximum velocities [x, y, theta] (m/s, m/s, rad/s), same as the controller
+    max_velocity: [0.4, 0.0, 0.4]       # Maximum velocities [x, y, theta] (m/s, m/s, rad/s), same as the controller
     min_velocity: [-0.1, 0.0, -0.3]     # Minimum velocities [x, y, theta] (m/s, m/s, rad/s), same as the controller
-    max_accel: [0.1, 0.0, 0.1]          # Maximum accelerations [x, y, theta] (m/s^2, m/s^2, rad/s^2)
+    max_accel: [0.15, 0.0, 0.1]          # Maximum accelerations [x, y, theta] (m/s^2, m/s^2, rad/s^2)
     max_decel: [-0.1, 0.0, -0.1]        # Maximum decelerations [x, y, theta] (m/s^2, m/s^2, rad/s^2)
     odom_topic: "/odometry/filtered"    # Odometry topic, only used in CLOSED_LOOP
     odom_duration: 0.1                  # Time window (s) to average odometry, only used in CLOSED_LOOP
